@@ -13,59 +13,97 @@ class SettleScreen extends StatefulWidget {
 }
 
 class _SettleScreenState extends State<SettleScreen> {
-  final _amountController = TextEditingController();
-  final _paidToController = TextEditingController();
   String? _error;
+  String? _selectedUserId;
+  String? _selectedUserName;
+  String? _selectedAmount;
 
   @override
   Widget build(BuildContext context) {
     final auth = context.watch<AuthProvider>();
     final groupProvider = context.watch<GroupProvider>();
+    final balances = groupProvider.balances;
+
+    // Filter users who are owed money (positive balance = you owe them)
+    final owedUsers =
+        balances.entries
+            .where((e) => double.parse(e.value['amount'].toString()) < 0)
+            .toList();
 
     return Scaffold(
       appBar: AppBar(title: const Text('Settle Up')),
       body: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            TextField(
-              controller: _paidToController,
-              decoration: const InputDecoration(labelText: 'Paid To (User ID)'),
-              keyboardType: TextInputType.number,
+            const Text(
+              'Who do you want to pay?',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
             ),
-            const SizedBox(height: 12),
-            TextField(
-              controller: _amountController,
-              decoration: const InputDecoration(labelText: 'Amount (₹)'),
-              keyboardType: TextInputType.number,
-            ),
-            if (_error != null)
-              Padding(
-                padding: const EdgeInsets.only(top: 8),
-                child: Text(_error!, style: const TextStyle(color: Colors.red)),
+            const SizedBox(height: 16),
+            owedUsers.isEmpty
+                ? const Center(child: Text('No outstanding balances!'))
+                : Column(
+                  children:
+                      owedUsers.map((e) {
+                        final name = e.value['name'];
+                        final amount = double.parse(
+                          e.value['amount'].toString(),
+                        );
+                        final userId = e.key;
+                        return Card(
+                          child: ListTile(
+                            title: Text(name),
+                            subtitle: Text(
+                              'You owe ₹${amount.abs().toStringAsFixed(2)}',
+                            ),
+                            trailing: ElevatedButton(
+                              onPressed: () {
+                                setState(() {
+                                  _selectedUserId = userId;
+                                  _selectedUserName = name;
+                                  _selectedAmount = amount
+                                      .abs()
+                                      .toStringAsFixed(2);
+                                });
+                              },
+                              child: const Text('Settle'),
+                            ),
+                          ),
+                        );
+                      }).toList(),
+                ),
+            if (_selectedUserId != null) ...[
+              const SizedBox(height: 24),
+              Text(
+                'Settling ₹$_selectedAmount with $_selectedUserName',
+                style: const TextStyle(fontWeight: FontWeight.bold),
               ),
-            const SizedBox(height: 24),
-            ElevatedButton(
-              onPressed: () async {
-                if (_amountController.text.isEmpty ||
-                    _paidToController.text.isEmpty) {
-                  setState(() => _error = 'All fields are required');
-                  return;
-                }
-                final success = await groupProvider.settle(
-                  auth.token!,
-                  widget.group.id,
-                  int.parse(_paidToController.text),
-                  _amountController.text,
-                );
-                if (success && mounted) {
-                  Navigator.pop(context);
-                } else {
-                  setState(() => _error = 'Settlement failed');
-                }
-              },
-              child: const Text('Settle'),
-            ),
+              const SizedBox(height: 16),
+              if (_error != null)
+                Text(_error!, style: const TextStyle(color: Colors.red)),
+              const SizedBox(height: 8),
+              ElevatedButton(
+                onPressed: () async {
+                  print(
+                    'Settling with user ID: $_selectedUserId amount: $_selectedAmount',
+                  );
+                  final success = await groupProvider.settle(
+                    auth.token!,
+                    widget.group.id,
+                    int.parse(_selectedUserId!),
+                    _selectedAmount!,
+                  );
+                  if (success && mounted) {
+                    Navigator.pop(context);
+                  } else {
+                    setState(() => _error = 'Settlement failed');
+                  }
+                },
+                child: const Text('Confirm Settlement'),
+              ),
+            ],
           ],
         ),
       ),

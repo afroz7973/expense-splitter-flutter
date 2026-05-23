@@ -43,14 +43,42 @@ class _GroupDetailScreenState extends State<GroupDetailScreen> {
         title: Text(widget.group.name),
         actions: [
           IconButton(
+            icon: const Icon(Icons.refresh),
+            onPressed: () async {
+              final token = await context.read<AuthProvider>().getValidToken();
+              if (token == null) return;
+              context.read<GroupProvider>().fetchExpenses(
+                token,
+                widget.group.id,
+              );
+              context.read<GroupProvider>().fetchBalances(
+                token,
+                widget.group.id,
+              );
+            },
+          ),
+          IconButton(
             icon: const Icon(Icons.payment),
-            onPressed:
-                () => Navigator.push(
-                  context,
-                  MaterialPageRoute(
-                    builder: (_) => SettleScreen(group: widget.group),
-                  ),
+            onPressed: () async {
+              await Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => SettleScreen(group: widget.group),
                 ),
+              );
+              // Refresh after returning from settle screen
+              final token = await context.read<AuthProvider>().getValidToken();
+              if (token == null) return;
+              context.read<GroupProvider>().fetchBalances(
+                token,
+                widget.group.id,
+              );
+              context.read<GroupProvider>().fetchExpenses(
+                token,
+                widget.group.id,
+              );
+            },
+                
           ),
         ],
       ),

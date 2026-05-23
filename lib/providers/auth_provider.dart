@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import '../services/auth_service.dart';
 
 class AuthProvider extends ChangeNotifier {
@@ -17,22 +16,16 @@ class AuthProvider extends ChangeNotifier {
   }
 
   Future<String?> getValidToken() async {
-    final prefs = await SharedPreferences.getInstance();
-    String? token = prefs.getString('access_token');
-    if (token == null) return null;
-
-    // Try using the token — if 401, refresh it
     final newToken = await _authService.refreshToken();
     if (newToken != null) {
       _token = newToken;
       notifyListeners();
       return newToken;
     }
-
-    // Both tokens expired — logout
     await logout();
     return null;
   }
+  
 
   Future<bool> login(String email, String password) async {
     _isLoading = true;

@@ -54,6 +54,7 @@ class ExpenseService {
       headers: _headers(token),
       body: jsonEncode({'paid_to': paidToId, 'amount': amount}),
     );
+    print('SETTLE RESPONSE: ${response.statusCode} ${response.body}');
     return response.statusCode == 200;
   }
 }
